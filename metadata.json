@@ -1,0 +1,6 @@
+{
+  "name": "Indonesia Color Panel Tracking",
+  "description": "Indonesia Color Panel Tracking Management dashboard and master data portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

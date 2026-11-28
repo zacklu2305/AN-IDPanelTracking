@@ -85,7 +85,7 @@ export default function MultiSelectFilter({
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleOption(opt)}
-                      className="w-4 h-4 accent-[#1F3A8A] shrink-0"
+                      className="w-4 h-4 accent-[#00227A] shrink-0"
                     />
                     <span className="truncate" title={opt}>
                       {opt}

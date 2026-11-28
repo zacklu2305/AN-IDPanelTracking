@@ -55,10 +55,67 @@ export interface PingResponse extends ApiBaseResponse {
 export interface MutateRecordResponse extends ApiBaseResponse {
   record?: ColorRecord;
   unchanged?: boolean;
+  binIds?: string[];
 }
 
 export interface DeleteRecordResponse extends ApiBaseResponse {
   id?: string;
+  binIds?: string[];
+}
+
+export interface DeleteManyResponse extends ApiBaseResponse {
+  deleted?: string[];
+  missing?: string[];
+  binIds?: string[];
+}
+
+export interface BinItem {
+  'Bin ID': string;
+  'Binned At': string;
+  'Binned By': string;
+  Reason: string;
+  'Expires At': string;
+  ID: string;
+  Date: string;
+  'Color name': string;
+  Buyer: string;
+  Customer: string;
+  CTS: string;
+  'Quantity (pcs)': number | string;
+  'Set samples': string;
+  Tracking: string;
+  Categories: string;
+  'Color Origin': string;
+  Remark: string;
+  'Updated By': string;
+  'Updated At': string;
+  daysLeft: number;
+}
+
+export interface GetBinResponse extends ApiBaseResponse {
+  items?: BinItem[];
+  retentionDays?: number;
+}
+
+export interface RestoreResponse extends ApiBaseResponse {
+  restored?: string[];
+  replaced?: string[];
+  missing?: string[];
+}
+
+export interface BinDeleteResponse extends ApiBaseResponse {
+  deleted?: string[];
+  missing?: string[];
+}
+
+export interface UploadRecordPayload extends RecordPayload {
+  _row: number;
+}
+
+export interface AddBatchResponse extends ApiBaseResponse {
+  count?: number;
+  firstId?: string;
+  lastId?: string;
 }
 
 export interface AuthState {

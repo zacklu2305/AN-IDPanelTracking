@@ -6,13 +6,27 @@ import {
   Pencil,
   RefreshCw,
   Trash2,
+  Upload,
 } from 'lucide-react';
-import { OPEN_ON_LAST_PAGE } from '../config';
-import type { ColorRecord, HelperKey, HelperLists, RecordPayload } from '../types';
+import {
+  ENABLE_BULK_DELETE,
+  ENABLE_UPLOAD,
+  MAX_SELECT,
+  OPEN_ON_LAST_PAGE,
+} from '../config';
+import type {
+  ColorRecord,
+  HelperKey,
+  HelperLists,
+  RecordPayload,
+  UploadRecordPayload,
+} from '../types';
 import { formatDateDDMMYYYY } from '../utils/dataUtils';
+import BulkDeleteConfirmModal from './BulkDeleteConfirmModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import MultiSelectFilter from './MultiSelectFilter';
 import RecordFormModal, { type RecordSaveResult } from './RecordFormModal';
+import UploadDataModal from './UploadDataModal';
 
 interface MasterDataTabProps {
   records: ColorRecord[];
@@ -28,6 +42,11 @@ interface MasterDataTabProps {
     id?: string
   ) => Promise<RecordSaveResult>;
   onDeleteRecord: (record: ColorRecord) => Promise<{ ok: boolean; message?: string }>;
+  onBulkDelete: (ids: string[]) => Promise<{ ok: boolean; message?: string }>;
+  onUploadBatch: (
+    fileName: string,
+    rows: UploadRecordPayload[]
+  ) => Promise<{ ok: boolean; message?: string }>;
 }
 
 type SortKey =
@@ -89,6 +108,8 @@ export default function MasterDataTab({
   onRefresh,
   onSaveRecord,
   onDeleteRecord,
+  onBulkDelete,
+  onUploadBatch,
 }: MasterDataTabProps) {
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -137,6 +158,36 @@ export default function MasterDataTab({
   }>({ open: false, mode: 'add', record: null });
 
   const [deleteTarget, setDeleteTarget] = useState<ColorRecord | null>(null);
+
+  const showMultiSelect = isLoggedIn && ENABLE_BULK_DELETE;
+  const showUpload = isLoggedIn && ENABLE_UPLOAD;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectLimitMsg, setSelectLimitMsg] = useState('');
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!showMultiSelect) {
+      setSelectedIds([]);
+      setSelectLimitMsg('');
+      setBulkDeleteOpen(false);
+    }
+  }, [showMultiSelect]);
+
+  useEffect(() => {
+    if (!showUpload) {
+      setUploadModalOpen(false);
+    }
+  }, [showUpload]);
+
+  useEffect(() => {
+    const existingIds = new Set(records.map((r) => r.ID));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => existingIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [records]);
 
   const activeFilterCount =
     (dateFrom ? 1 : 0) +
@@ -319,6 +370,90 @@ export default function MasterDataTab({
     setDropdownFilters((prev) => ({ ...prev, [key]: next }));
   };
 
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const selectedRecords = useMemo(() => {
+    const map = new Map(records.map((r) => [r.ID, r]));
+    const result: ColorRecord[] = [];
+    for (const id of selectedIds) {
+      const found = map.get(id);
+      if (found) result.push(found);
+    }
+    return result;
+  }, [records, selectedIds]);
+
+  const selectedOnPageCount = useMemo(
+    () => pageRows.filter((r) => selectedSet.has(r.ID)).length,
+    [pageRows, selectedSet]
+  );
+
+  const allOnPageSelected =
+    pageRows.length > 0 && selectedOnPageCount === pageRows.length;
+  const someOnPageSelected =
+    selectedOnPageCount > 0 && selectedOnPageCount < pageRows.length;
+
+  useEffect(() => {
+    if (headerCheckboxRef.current) {
+      headerCheckboxRef.current.indeterminate = someOnPageSelected;
+    }
+  }, [someOnPageSelected]);
+
+  const handleToggleRow = (id: string) => {
+    if (selectedSet.has(id)) {
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
+      setSelectLimitMsg('');
+      return;
+    }
+    if (selectedIds.length >= MAX_SELECT) {
+      setSelectLimitMsg(`You can select up to ${MAX_SELECT} records at a time.`);
+      return;
+    }
+    setSelectLimitMsg('');
+    setSelectedIds((prev) => [...prev, id]);
+  };
+
+  const handleTogglePageAll = () => {
+    if (allOnPageSelected) {
+      const pageIdSet = new Set(pageRows.map((r) => r.ID));
+      setSelectedIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+      setSelectLimitMsg('');
+      return;
+    }
+    const toAdd = pageRows
+      .map((r) => r.ID)
+      .filter((id) => !selectedSet.has(id));
+    if (selectedIds.length + toAdd.length > MAX_SELECT) {
+      setSelectLimitMsg(`You can select up to ${MAX_SELECT} records at a time.`);
+      return;
+    }
+    setSelectLimitMsg('');
+    setSelectedIds((prev) => [...prev, ...toAdd]);
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+    setSelectLimitMsg('');
+  };
+
+  const handleSingleDeleteConfirm = async (record: ColorRecord) => {
+    const res = await onDeleteRecord(record);
+    if (res.ok) {
+      setSelectedIds((prev) => prev.filter((id) => id !== record.ID));
+    }
+    return res;
+  };
+
+  const handleBulkDeleteConfirm = async (ids: string[]) => {
+    const res = await onBulkDelete(ids);
+    if (res.ok) {
+      setSelectedIds([]);
+      setSelectLimitMsg('');
+    }
+    return res;
+  };
+
+  const selectedCount = selectedIds.length;
+
   if (loading) {
     return (
       <div className="glass-card">
@@ -331,7 +466,13 @@ export default function MasterDataTab({
 
   if (isMobile) {
     return (
-      <div className="mobile-master-wrap">
+      <div
+        className={
+          showMultiSelect && selectedCount > 0
+            ? 'mobile-master-wrap mobile-has-selection-bar'
+            : 'mobile-master-wrap'
+        }
+      >
         <div className="glass-card mobile-master-controls">
           <div className="mobile-master-header">
             <div className="text-sm font-semibold text-dark">
@@ -446,6 +587,17 @@ export default function MasterDataTab({
               Clear filters
             </button>
 
+            {showUpload && (
+              <button
+                type="button"
+                className="btn-glass btn-upload-entry mobile-action-btn mobile-upload-btn"
+                onClick={() => setUploadModalOpen(true)}
+              >
+                <Upload size={15} />
+                <span>Upload data</span>
+              </button>
+            )}
+
             {isLoggedIn && (
               <button
                 type="button"
@@ -468,6 +620,7 @@ export default function MasterDataTab({
           ) : (
             pageRows.map((rec) => {
               const isHighlighted = highlightId === rec.ID;
+              const isSelected = showMultiSelect && selectedSet.has(rec.ID);
               const buyerCustomer = [rec.Buyer, rec.Customer]
                 .map((v) => String(v ?? '').trim())
                 .filter(Boolean)
@@ -480,19 +633,37 @@ export default function MasterDataTab({
               const setSamplesVal = String(rec['Set samples'] ?? '').trim();
               const remarkVal = String(rec.Remark ?? '').trim();
 
+              const cardClassName = [
+                'glass-card',
+                'mobile-record-card',
+                isHighlighted ? 'row-highlight' : '',
+                isSelected ? 'row-selected' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+
               return (
                 <div
                   key={rec.ID}
                   ref={isHighlighted ? highlightedCardRef : null}
-                  className={
-                    isHighlighted
-                      ? 'glass-card mobile-record-card row-highlight'
-                      : 'glass-card mobile-record-card'
-                  }
+                  className={cardClassName}
                 >
                   <div className="mobile-record-top">
-                    <div className="mobile-record-name">{rec['Color name']}</div>
-                    <div className="mobile-record-date">
+                    <div className="mobile-record-title-group">
+                      {showMultiSelect && (
+                        <label className="mobile-card-checkbox-wrap">
+                          <input
+                            type="checkbox"
+                            className="row-checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleRow(rec.ID)}
+                            aria-label={`Select ${rec['Color name']}`}
+                          />
+                        </label>
+                      )}
+                      <div className="mobile-record-name">{rec['Color name']}</div>
+                    </div>
+                    <div className="mobile-record-date font-mono-num">
                       {formatDateDDMMYYYY(rec.Date)}
                     </div>
                   </div>
@@ -596,6 +767,33 @@ export default function MasterDataTab({
           </button>
         </div>
 
+        {showMultiSelect && selectedCount > 0 && (
+          <div className="mobile-selection-bar">
+            {selectLimitMsg && (
+              <div className="selection-bar-error">{selectLimitMsg}</div>
+            )}
+            <div className="mobile-selection-bar-row">
+              <span className="selection-count font-mono-num">
+                {selectedCount} selected
+              </span>
+              <button
+                type="button"
+                className="btn-bulk-delete-outline mobile-bar-btn"
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                Delete ({selectedCount})
+              </button>
+              <button
+                type="button"
+                className="selection-clear-link mobile-bar-clear"
+                onClick={handleClearSelection}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
         <RecordFormModal
           isOpen={formModal.open}
           mode={formModal.mode}
@@ -608,8 +806,27 @@ export default function MasterDataTab({
         <DeleteConfirmModal
           record={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onConfirm={onDeleteRecord}
+          onConfirm={handleSingleDeleteConfirm}
         />
+
+        {showMultiSelect && (
+          <BulkDeleteConfirmModal
+            isOpen={bulkDeleteOpen}
+            records={selectedRecords}
+            onClose={() => setBulkDeleteOpen(false)}
+            onConfirm={handleBulkDeleteConfirm}
+          />
+        )}
+
+        {showUpload && (
+          <UploadDataModal
+            isOpen={uploadModalOpen}
+            helpers={helpers}
+            records={records}
+            onClose={() => setUploadModalOpen(false)}
+            onImport={onUploadBatch}
+          />
+        )}
       </div>
     );
   }
@@ -640,6 +857,17 @@ export default function MasterDataTab({
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
+
+          {showUpload && (
+            <button
+              type="button"
+              className="btn-glass btn-upload-entry"
+              onClick={() => setUploadModalOpen(true)}
+            >
+              <Upload size={16} />
+              <span>Upload data</span>
+            </button>
+          )}
 
           {isLoggedIn && (
             <button
@@ -699,11 +927,54 @@ export default function MasterDataTab({
         ))}
       </div>
 
+      {/* Selection bar above table */}
+      {showMultiSelect && selectedCount > 0 && (
+        <div className="glass-box selection-bar">
+          <div className="selection-bar-main">
+            <span className="selection-count font-mono-num">
+              {selectedCount} selected
+            </span>
+
+            <button
+              type="button"
+              className="btn-bulk-delete-outline"
+              onClick={() => setBulkDeleteOpen(true)}
+            >
+              Delete ({selectedCount})
+            </button>
+
+            <button
+              type="button"
+              className="selection-clear-link"
+              onClick={handleClearSelection}
+            >
+              Clear selection
+            </button>
+          </div>
+
+          {selectLimitMsg && (
+            <div className="selection-bar-error">{selectLimitMsg}</div>
+          )}
+        </div>
+      )}
+
       {/* Data Table */}
       <div className="master-table-scroll" ref={tableScrollRef}>
         <table className="data-table">
           <thead>
             <tr>
+              {showMultiSelect && (
+                <th className="checkbox-col">
+                  <input
+                    ref={headerCheckboxRef}
+                    type="checkbox"
+                    className="row-checkbox"
+                    checked={allOnPageSelected}
+                    onChange={handleTogglePageAll}
+                    aria-label="Select all records on this page"
+                  />
+                </th>
+              )}
               {COLUMNS.map((col) => {
                 const isSorted = sortKey === col;
                 return (
@@ -733,27 +1004,48 @@ export default function MasterDataTab({
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan={isLoggedIn ? 12 : 11} className="text-center py-8">
+                <td
+                  colSpan={11 + (isLoggedIn ? 1 : 0) + (showMultiSelect ? 1 : 0)}
+                  className="text-center py-8"
+                >
                   No record found
                 </td>
               </tr>
             ) : (
               pageRows.map((rec) => {
                 const isHighlighted = highlightId === rec.ID;
+                const isSelected = showMultiSelect && selectedSet.has(rec.ID);
+                const rowClassName = [
+                  isHighlighted ? 'row-highlight' : '',
+                  isSelected ? 'row-selected' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
                 return (
                   <tr
                     key={rec.ID}
                     ref={isHighlighted ? highlightedRowRef : null}
-                    className={isHighlighted ? 'row-highlight' : ''}
+                    className={rowClassName}
                   >
-                    <td className="whitespace-nowrap">
+                    {showMultiSelect && (
+                      <td className="checkbox-col">
+                        <input
+                          type="checkbox"
+                          className="row-checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleRow(rec.ID)}
+                          aria-label={`Select ${rec['Color name']}`}
+                        />
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap font-mono-num">
                       {formatDateDDMMYYYY(rec.Date)}
                     </td>
                     <td>{rec['Color name']}</td>
                     <td>{rec.Buyer}</td>
                     <td>{rec.Customer}</td>
                     <td>{rec.CTS}</td>
-                    <td className="text-right tabular-nums">
+                    <td className="text-right font-mono-num">
                       {rec['Quantity (pcs)']}
                     </td>
                     <td>{rec['Set samples']}</td>
@@ -862,8 +1154,27 @@ export default function MasterDataTab({
       <DeleteConfirmModal
         record={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={onDeleteRecord}
+        onConfirm={handleSingleDeleteConfirm}
       />
+
+      {showMultiSelect && (
+        <BulkDeleteConfirmModal
+          isOpen={bulkDeleteOpen}
+          records={selectedRecords}
+          onClose={() => setBulkDeleteOpen(false)}
+          onConfirm={handleBulkDeleteConfirm}
+        />
+      )}
+
+      {showUpload && (
+        <UploadDataModal
+          isOpen={uploadModalOpen}
+          helpers={helpers}
+          records={records}
+          onClose={() => setUploadModalOpen(false)}
+          onImport={onUploadBatch}
+        />
+      )}
     </div>
   );
 }

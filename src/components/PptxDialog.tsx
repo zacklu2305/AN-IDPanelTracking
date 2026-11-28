@@ -95,7 +95,7 @@ export default function PptxDialog({ isOpen, onClose, onDownload }: PptxDialogPr
                 checked={selection[item.key]}
                 onChange={() => toggle(item.key)}
                 disabled={preparing}
-                className="w-4 h-4 accent-[#1F3A8A]"
+                className="w-4 h-4 accent-[#00227A]"
               />
               <span>{item.label}</span>
             </label>

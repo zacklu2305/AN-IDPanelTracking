@@ -27,6 +27,7 @@ import {
   CHART_COLORS,
   ENABLE_PPTX,
   MONTH_NAMES,
+  SHARED_CHART_STYLE,
 } from '../config';
 import type { ColorRecord, PptxSelection } from '../types';
 import {
@@ -46,8 +47,8 @@ interface DashboardTabProps {
   onRefresh: () => void;
 }
 
-const CHART_FONT =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const CHART_FONT = 'var(--font-sans)';
+const CHART_MONO = SHARED_CHART_STYLE.monoFontFamily;
 
 function truncateText(text: string, maxLen: number, suffix = '…'): string {
   if (text.length <= maxLen) return text;
@@ -79,7 +80,7 @@ function HorizontalCustomerTick({
         y={0}
         dy={4}
         textAnchor="end"
-        fill="#334155"
+        fill={SHARED_CHART_STYLE.tickFill}
         fontSize={isMobile ? 10 : 11}
         fontFamily={CHART_FONT}
       >
@@ -105,7 +106,7 @@ function RotatedCustomerTick({
         y={0}
         dy={10}
         textAnchor="end"
-        fill="#334155"
+        fill={SHARED_CHART_STYLE.tickFill}
         fontSize={isMobile ? 10 : 11}
         fontFamily={CHART_FONT}
         transform="rotate(-45)"
@@ -135,9 +136,9 @@ function CommercialRateLineLabel({ x, y, value, isMobile = false }: LineLabelPro
       x={nx - 8}
       y={ny + 4}
       textAnchor="end"
-      fill="#334155"
+      fill={SHARED_CHART_STYLE.tickFill}
       fontSize={isMobile ? 10 : 11}
-      fontFamily={CHART_FONT}
+      fontFamily={CHART_MONO}
       fontWeight={600}
     >
       {rounded}%
@@ -240,7 +241,7 @@ function createPieLabelRenderer(slices: PieStatusPoint[], isMobile: boolean) {
         <polyline
           points={`${sx},${sy} ${mx},${my} ${ex},${ey}`}
           fill="none"
-          stroke="#94A3B8"
+          stroke="rgba(0, 0, 0, 0.18)"
           strokeWidth={1}
         />
         <rect
@@ -248,16 +249,16 @@ function createPieLabelRenderer(slices: PieStatusPoint[], isMobile: boolean) {
           y={rectY}
           width={boxW}
           height={boxH}
-          rx={6}
-          fill="#FFFFFF"
-          stroke="#CBD5E1"
+          rx={8}
+          fill="rgba(255, 255, 255, 0.96)"
+          stroke="rgba(0, 0, 0, 0.08)"
           strokeWidth={1}
         />
         <text
           x={rectX + boxW / 2}
           y={rectY + (isMobile ? 11 : 14)}
           textAnchor="middle"
-          fill="#0F172A"
+          fill={SHARED_CHART_STYLE.tickFill}
           fontSize={fontSize}
           fontWeight={600}
           fontFamily={CHART_FONT}
@@ -268,10 +269,10 @@ function createPieLabelRenderer(slices: PieStatusPoint[], isMobile: boolean) {
           x={rectX + boxW / 2}
           y={rectY + (isMobile ? 23 : 28)}
           textAnchor="middle"
-          fill="#0F172A"
+          fill={SHARED_CHART_STYLE.tickFill}
           fontSize={fontSize}
           fontWeight={700}
-          fontFamily={CHART_FONT}
+          fontFamily={CHART_MONO}
         >
           {pct}%
         </text>
@@ -513,7 +514,7 @@ export default function DashboardTab({
               </div>
               <div className="kpi-caption">YTD COMMERCIALIZE RATE</div>
             </div>
-            <div className="kpi-value">
+            <div className="kpi-value font-mono-num">
               {Math.round(metrics.kpis.ytdCommercializeRate * 100)}%
             </div>
           </div>
@@ -550,7 +551,7 @@ export default function DashboardTab({
                       dataKey="label"
                       width={isMobile ? 42 : 52}
                       tick={{
-                        fill: '#334155',
+                        fill: SHARED_CHART_STYLE.tickFill,
                         fontSize: isMobile ? 10 : 12,
                         fontFamily: CHART_FONT,
                       }}
@@ -558,13 +559,14 @@ export default function DashboardTab({
                       tickLine={false}
                     />
                     <Tooltip
+                      cursor={{ fill: SHARED_CHART_STYLE.cursorFill }}
                       content={({ active, payload, label }) => {
                         if (!active || !payload || payload.length === 0) return null;
                         return (
                           <div className="chart-tooltip">
-                            <div className="font-bold mb-1">{label}</div>
+                            <div className="font-semibold mb-1">{label}</div>
                             {payload.map((entry) => (
-                              <div key={String(entry.name)}>
+                              <div key={String(entry.name)} className="font-mono-num">
                                 {entry.name}: {Math.round(Number(entry.value ?? 0))}%
                               </div>
                             ))}
@@ -574,10 +576,12 @@ export default function DashboardTab({
                     />
                     <Legend
                       verticalAlign="bottom"
+                      iconType={SHARED_CHART_STYLE.legendIconType}
+                      iconSize={SHARED_CHART_STYLE.legendIconSize}
                       wrapperStyle={{
                         fontSize: isMobile ? '10px' : '12px',
                         fontFamily: CHART_FONT,
-                        color: '#334155',
+                        color: SHARED_CHART_STYLE.tickFill,
                         paddingTop: '8px',
                       }}
                     />
@@ -585,16 +589,17 @@ export default function DashboardTab({
                       dataKey="commercializePct"
                       name="% Commercialize Rate"
                       fill={CHART_COLORS.C1}
-                      radius={[0, 3, 3, 0]}
+                      radius={[0, 5, 5, 0]}
                     >
                       <LabelList
                         dataKey="commercializePct"
                         position="right"
                         formatter={(v: unknown) => `${Math.round(Number(v ?? 0))}%`}
                         style={{
-                          fill: '#334155',
+                          fill: SHARED_CHART_STYLE.tickFill,
                           fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_FONT,
+                          fontFamily: CHART_MONO,
+                          fontWeight: 600,
                         }}
                       />
                     </Bar>
@@ -602,16 +607,17 @@ export default function DashboardTab({
                       dataKey="approvePct"
                       name="% Approve Rate"
                       fill={CHART_COLORS.C2}
-                      radius={[0, 3, 3, 0]}
+                      radius={[0, 5, 5, 0]}
                     >
                       <LabelList
                         dataKey="approvePct"
                         position="right"
                         formatter={(v: unknown) => `${Math.round(Number(v ?? 0))}%`}
                         style={{
-                          fill: '#334155',
+                          fill: SHARED_CHART_STYLE.tickFill,
                           fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_FONT,
+                          fontFamily: CHART_MONO,
+                          fontWeight: 600,
                         }}
                       />
                     </Bar>
@@ -641,23 +647,24 @@ export default function DashboardTab({
                     <XAxis
                       dataKey="label"
                       tick={{
-                        fill: '#334155',
+                        fill: SHARED_CHART_STYLE.tickFill,
                         fontSize: isMobile ? 10 : 11,
                         fontFamily: CHART_FONT,
                       }}
-                      axisLine={false}
+                      axisLine={{ stroke: SHARED_CHART_STYLE.axisLineStroke }}
                       tickLine={false}
                       interval={0}
                     />
                     <YAxis hide domain={[0, maxCopyDev]} />
                     <Tooltip
+                      cursor={{ fill: SHARED_CHART_STYLE.cursorFill }}
                       content={({ active, payload, label }) => {
                         if (!active || !payload || payload.length === 0) return null;
                         return (
                           <div className="chart-tooltip">
-                            <div className="font-bold mb-1">{label}</div>
+                            <div className="font-semibold mb-1">{label}</div>
                             {payload.map((entry) => (
-                              <div key={String(entry.name)}>
+                              <div key={String(entry.name)} className="font-mono-num">
                                 {entry.name}: {entry.value}
                               </div>
                             ))}
@@ -667,21 +674,29 @@ export default function DashboardTab({
                     />
                     <Legend
                       verticalAlign="bottom"
+                      iconType={SHARED_CHART_STYLE.legendIconType}
+                      iconSize={SHARED_CHART_STYLE.legendIconSize}
                       wrapperStyle={{
                         fontSize: isMobile ? '10px' : '12px',
                         fontFamily: CHART_FONT,
-                        color: '#334155',
+                        color: SHARED_CHART_STYLE.tickFill,
                         paddingTop: '6px',
                       }}
                     />
-                    <Bar dataKey="Copy" name="Copy" fill={CHART_COLORS.C1} radius={[3, 3, 0, 0]}>
+                    <Bar
+                      dataKey="Copy"
+                      name="Copy"
+                      fill={CHART_COLORS.C1}
+                      radius={SHARED_CHART_STYLE.barRadiusTop}
+                    >
                       <LabelList
                         dataKey="Copy"
                         position="top"
                         style={{
-                          fill: '#334155',
+                          fill: SHARED_CHART_STYLE.tickFill,
                           fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_FONT,
+                          fontFamily: CHART_MONO,
+                          fontWeight: 600,
                         }}
                       />
                     </Bar>
@@ -689,15 +704,16 @@ export default function DashboardTab({
                       dataKey="Develop"
                       name="Develop"
                       fill={CHART_COLORS.C2}
-                      radius={[3, 3, 0, 0]}
+                      radius={SHARED_CHART_STYLE.barRadiusTop}
                     >
                       <LabelList
                         dataKey="Develop"
                         position="top"
                         style={{
-                          fill: '#334155',
+                          fill: SHARED_CHART_STYLE.tickFill,
                           fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_FONT,
+                          fontFamily: CHART_MONO,
+                          fontWeight: 600,
                         }}
                       />
                     </Bar>
@@ -858,6 +874,7 @@ export default function DashboardTab({
                       tick={<HorizontalCustomerTick isMobile={isMobile} />}
                     />
                     <Tooltip
+                      cursor={{ fill: SHARED_CHART_STYLE.cursorFill }}
                       content={({ active, payload }) => {
                         if (!active || !payload || payload.length === 0) return null;
                         const row = payload[0].payload as {
@@ -866,20 +883,21 @@ export default function DashboardTab({
                         };
                         return (
                           <div className="chart-tooltip">
-                            <div className="font-bold">{row.customer}</div>
-                            <div>Records: {row.count}</div>
+                            <div className="font-semibold">{row.customer}</div>
+                            <div className="font-mono-num">Records: {row.count}</div>
                           </div>
                         );
                       }}
                     />
-                    <Bar dataKey="count" fill={CHART_COLORS.C1} radius={[0, 3, 3, 0]}>
+                    <Bar dataKey="count" fill={CHART_COLORS.C1} radius={[0, 5, 5, 0]}>
                       <LabelList
                         dataKey="count"
                         position="right"
                         style={{
-                          fill: '#334155',
+                          fill: SHARED_CHART_STYLE.tickFill,
                           fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_FONT,
+                          fontFamily: CHART_MONO,
+                          fontWeight: 600,
                         }}
                       />
                     </Bar>
@@ -915,16 +933,16 @@ export default function DashboardTab({
                       interval={0}
                       height={isMobile ? 60 : 74}
                       tick={<RotatedCustomerTick isMobile={isMobile} />}
-                      axisLine={{ stroke: '#E2E8F0' }}
+                      axisLine={{ stroke: SHARED_CHART_STYLE.axisLineStroke }}
                       tickLine={false}
                     />
                     <YAxis
                       yAxisId="left"
                       domain={[0, maxCommDev]}
                       tick={{
-                        fill: '#334155',
+                        fill: SHARED_CHART_STYLE.tickFill,
                         fontSize: isMobile ? 10 : 11,
-                        fontFamily: CHART_FONT,
+                        fontFamily: CHART_MONO,
                       }}
                       axisLine={false}
                       tickLine={false}
@@ -936,15 +954,16 @@ export default function DashboardTab({
                       domain={[0, maxCommRateAxis]}
                       tickFormatter={(v) => `${Math.round(Number(v))}%`}
                       tick={{
-                        fill: '#334155',
+                        fill: SHARED_CHART_STYLE.tickFill,
                         fontSize: isMobile ? 10 : 11,
-                        fontFamily: CHART_FONT,
+                        fontFamily: CHART_MONO,
                       }}
                       axisLine={false}
                       tickLine={false}
                       width={isMobile ? 36 : 42}
                     />
                     <Tooltip
+                      cursor={{ fill: SHARED_CHART_STYLE.cursorFill }}
                       content={({ active, payload }) => {
                         if (!active || !payload || payload.length === 0) return null;
                         const row = payload[0].payload as {
@@ -955,9 +974,11 @@ export default function DashboardTab({
                         };
                         return (
                           <div className="chart-tooltip">
-                            <div className="font-bold mb-1">{row.customer}</div>
-                            <div>Color Develop: {row.developCount}</div>
-                            <div>
+                            <div className="font-semibold mb-1">{row.customer}</div>
+                            <div className="font-mono-num">
+                              Color Develop: {row.developCount}
+                            </div>
+                            <div className="font-mono-num">
                               % Commercialize Rate: {Math.round(row.commercializePct)}%
                             </div>
                           </div>
@@ -966,10 +987,12 @@ export default function DashboardTab({
                     />
                     <Legend
                       verticalAlign="top"
+                      iconType={SHARED_CHART_STYLE.legendIconType}
+                      iconSize={SHARED_CHART_STYLE.legendIconSize}
                       wrapperStyle={{
                         fontSize: isMobile ? '10px' : '12px',
                         fontFamily: CHART_FONT,
-                        color: '#334155',
+                        color: SHARED_CHART_STYLE.tickFill,
                         paddingBottom: '8px',
                       }}
                     />
@@ -978,15 +1001,16 @@ export default function DashboardTab({
                       dataKey="developCount"
                       name="Color Develop"
                       fill={CHART_COLORS.C1}
-                      radius={[3, 3, 0, 0]}
+                      radius={SHARED_CHART_STYLE.barRadiusTop}
                     >
                       <LabelList
                         dataKey="developCount"
                         position="top"
                         style={{
-                          fill: '#334155',
+                          fill: SHARED_CHART_STYLE.tickFill,
                           fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_FONT,
+                          fontFamily: CHART_MONO,
+                          fontWeight: 600,
                         }}
                       />
                     </Bar>
@@ -1020,7 +1044,7 @@ export default function DashboardTab({
               <h3 className="table-title">Reject Colors</h3>
               <div className="reject-mobile-hint">Swipe sideways to see all columns</div>
             </div>
-            <div className="table-count">
+            <div className="table-count font-mono-num">
               {metrics.rejectRows.length}{' '}
               {metrics.rejectRows.length === 1 ? 'record' : 'records'}
             </div>
@@ -1051,7 +1075,9 @@ export default function DashboardTab({
                 ) : (
                   metrics.rejectRows.map((rec) => (
                     <tr key={rec.ID}>
-                      <td className="whitespace-nowrap">{formatDateDDMMYYYY(rec.Date)}</td>
+                      <td className="whitespace-nowrap font-mono-num">
+                        {formatDateDDMMYYYY(rec.Date)}
+                      </td>
                       <td>{rec['Color name']}</td>
                       <td>{rec.Buyer}</td>
                       <td>{rec.Customer}</td>

@@ -42,6 +42,45 @@ import {
 
 type ActiveTab = 'dashboard' | 'master' | 'bin';
 
+interface NavTabsProps {
+  activeTab: ActiveTab;
+  showRecycleBinTab: boolean;
+  onSelectTab: (tab: ActiveTab) => void;
+}
+
+function NavTabs({ activeTab, showRecycleBinTab, onSelectTab }: NavTabsProps) {
+  return (
+    <nav
+      className={showRecycleBinTab ? 'header-nav header-nav-three' : 'header-nav'}
+      aria-label="Main navigation"
+    >
+      <button
+        type="button"
+        onClick={() => onSelectTab('dashboard')}
+        className={activeTab === 'dashboard' ? 'nav-tab nav-tab-active' : 'nav-tab'}
+      >
+        Dashboard
+      </button>
+      <button
+        type="button"
+        onClick={() => onSelectTab('master')}
+        className={activeTab === 'master' ? 'nav-tab nav-tab-active' : 'nav-tab'}
+      >
+        Master Data
+      </button>
+      {showRecycleBinTab && (
+        <button
+          type="button"
+          onClick={() => onSelectTab('bin')}
+          className={activeTab === 'bin' ? 'nav-tab nav-tab-active' : 'nav-tab'}
+        >
+          Recycle Bin
+        </button>
+      )}
+    </nav>
+  );
+}
+
 type PendingRetry = {
   run: (newSession: string) => void;
   cancel: () => void;
@@ -49,6 +88,11 @@ type PendingRetry = {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false
+  );
   const [records, setRecords] = useState<ColorRecord[]>([]);
   const [helpers, setHelpers] = useState<HelperLists>(EMPTY_HELPERS);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -752,6 +796,19 @@ export default function App() {
   const isLoggedIn = Boolean(auth.session && auth.email);
   const showRecycleBinTab = ENABLE_RECYCLE_BIN && isLoggedIn;
 
+  // Keep mobile breakpoint state synced on resize
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
   // Redirect away from Recycle Bin if logged out, and load bin whenever opened while logged in
   useEffect(() => {
     if (!showRecycleBinTab) {
@@ -764,6 +821,14 @@ export default function App() {
       void fetchBin(false);
     }
   }, [activeTab, fetchBin, showRecycleBinTab]);
+
+  const navTabsNode = (
+    <NavTabs
+      activeTab={activeTab}
+      showRecycleBinTab={showRecycleBinTab}
+      onSelectTab={setActiveTab}
+    />
+  );
 
   return (
     <div className="app-shell">
@@ -781,42 +846,11 @@ export default function App() {
                 <img src={LOGO_URL} alt="AkzoNobel" className="header-logo-img" />
               </div>
               <h1 className="header-title">
-                INDONESIA <span className="header-title-bold">COLOR</span> PANEL TRACKING MANAGEMENT
+                INDONESIA COLOR PANEL TRACKING MANAGEMENT
               </h1>
             </div>
 
-            <nav
-              className={
-                showRecycleBinTab ? 'header-nav header-nav-three' : 'header-nav'
-              }
-              aria-label="Main navigation"
-            >
-              <button
-                type="button"
-                onClick={() => setActiveTab('dashboard')}
-                className={
-                  activeTab === 'dashboard' ? 'nav-tab nav-tab-active' : 'nav-tab'
-                }
-              >
-                Dashboard
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('master')}
-                className={activeTab === 'master' ? 'nav-tab nav-tab-active' : 'nav-tab'}
-              >
-                Master Data
-              </button>
-              {showRecycleBinTab && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('bin')}
-                  className={activeTab === 'bin' ? 'nav-tab nav-tab-active' : 'nav-tab'}
-                >
-                  Recycle Bin
-                </button>
-              )}
-            </nav>
+            {isMobile && navTabsNode}
 
             <div className="header-auth-wrap">
               {isLoggedIn ? (
@@ -855,12 +889,21 @@ export default function App() {
             </div>
           )}
 
+          {!isMobile && activeTab !== 'dashboard' && (
+            <div className="dash-toolbar dash-toolbar-desktop">
+              <div className="dash-toolbar-left" />
+              <div className="dash-toolbar-center">{navTabsNode}</div>
+              <div className="dash-toolbar-right" />
+            </div>
+          )}
+
           {activeTab === 'dashboard' ? (
             <DashboardTab
               records={records}
               loading={initialLoading}
               refreshing={refreshing}
               onRefresh={() => void fetchData(false)}
+              desktopNav={!isMobile ? navTabsNode : null}
             />
           ) : activeTab === 'bin' && showRecycleBinTab ? (
             <RecycleBinTab

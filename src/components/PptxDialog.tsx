@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { PptxSelection } from '../types';
+import { ENABLE_ENTIRE_REPORT } from '../utils/exportPptx';
 
 interface PptxDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onDownload: (selection: PptxSelection) => Promise<void>;
+  onDownloadEntireReport?: () => Promise<void>;
 }
 
 const DEFAULT_SELECTION: PptxSelection = {
@@ -26,15 +28,24 @@ const ITEMS: Array<{ key: keyof PptxSelection; label: string }> = [
   { key: 'rejectTable', label: 'Reject table' },
 ];
 
-export default function PptxDialog({ isOpen, onClose, onDownload }: PptxDialogProps) {
+export default function PptxDialog({
+  isOpen,
+  onClose,
+  onDownload,
+  onDownloadEntireReport,
+}: PptxDialogProps) {
   const [selection, setSelection] = useState<PptxSelection>(DEFAULT_SELECTION);
-  const [preparing, setPreparing] = useState(false);
+  const [preparingAction, setPreparingAction] = useState<'download' | 'entire' | null>(
+    null
+  );
   const [error, setError] = useState('');
+
+  const preparing = preparingAction !== null;
 
   useEffect(() => {
     if (isOpen) {
       setSelection(DEFAULT_SELECTION);
-      setPreparing(false);
+      setPreparingAction(null);
       setError('');
     }
   }, [isOpen]);
@@ -46,7 +57,7 @@ export default function PptxDialog({ isOpen, onClose, onDownload }: PptxDialogPr
   };
 
   const handleDownload = async () => {
-    setPreparing(true);
+    setPreparingAction('download');
     setError('');
     try {
       await onDownload(selection);
@@ -58,9 +69,29 @@ export default function PptxDialog({ isOpen, onClose, onDownload }: PptxDialogPr
           : 'Failed to build PowerPoint file.';
       setError(msg);
     } finally {
-      setPreparing(false);
+      setPreparingAction(null);
     }
   };
+
+  const handleDownloadEntireReport = async () => {
+    if (!onDownloadEntireReport) return;
+    setPreparingAction('entire');
+    setError('');
+    try {
+      await onDownloadEntireReport();
+      onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to build PowerPoint file.';
+      setError(msg);
+    } finally {
+      setPreparingAction(null);
+    }
+  };
+
+  const showEntireReportBtn = ENABLE_ENTIRE_REPORT && Boolean(onDownloadEntireReport);
 
   return (
     <div
@@ -104,7 +135,13 @@ export default function PptxDialog({ isOpen, onClose, onDownload }: PptxDialogPr
 
         {error && <div className="field-error mb-3">{error}</div>}
 
-        <div className="flex items-center justify-end gap-2">
+        <div
+          className={
+            showEntireReportBtn
+              ? 'pptx-dialog-actions'
+              : 'flex items-center justify-end gap-2'
+          }
+        >
           <button
             type="button"
             className="btn-glass"
@@ -119,8 +156,20 @@ export default function PptxDialog({ isOpen, onClose, onDownload }: PptxDialogPr
             onClick={() => void handleDownload()}
             disabled={preparing}
           >
-            {preparing ? 'Preparing...' : 'Download'}
+            {preparingAction === 'download' ? 'Preparing...' : 'Download'}
           </button>
+          {showEntireReportBtn && (
+            <button
+              type="button"
+              className="btn-secondary-navy"
+              onClick={() => void handleDownloadEntireReport()}
+              disabled={preparing}
+            >
+              {preparingAction === 'entire'
+                ? 'Preparing...'
+                : 'Download Entire Report'}
+            </button>
+          )}
         </div>
       </div>
     </div>

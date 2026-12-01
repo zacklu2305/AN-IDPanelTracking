@@ -3014,4 +3014,52 @@ body {
   }
 }
 
+.pptx-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-secondary-navy {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: #002A7A;
+  background: #FFFFFF;
+  border: 1.5px solid #002A7A;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.btn-secondary-navy:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .btn-secondary-navy:hover:not(:disabled) {
+    background: #F3F6FC;
+  }
+}
+
+@media (max-width: 479px) {
+  .pptx-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pptx-dialog-actions > button {
+    width: 100%;
+  }
+}
+
+
 

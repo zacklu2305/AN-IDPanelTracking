@@ -1,3 +1,5 @@
+export const CHART_LABELS_V2 = true;
+export const EXPORT_BUTTON_DIRECT_REPORT = true;
 export const ENABLE_RECYCLE_BIN = true;
 export const ENABLE_BULK_DELETE = true;
 export const ENABLE_UNDO_TOAST = true;

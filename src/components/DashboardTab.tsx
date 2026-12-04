@@ -25,7 +25,9 @@ import {
 import {
   BAR_FIRST_ON_TOP,
   CHART_COLORS,
+  CHART_LABELS_V2,
   ENABLE_PPTX,
+  EXPORT_BUTTON_DIRECT_REPORT,
   MONTH_NAMES,
   SHARED_CHART_STYLE,
 } from '../config';
@@ -126,6 +128,38 @@ function RotatedCustomerTick({
   );
 }
 
+interface BarLabelProps {
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  height?: number | string;
+  value?: number | string;
+}
+
+function CommercialDevelopBarLabel({ x, y, width, height, value }: BarLabelProps) {
+  const num = Number(value ?? 0);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const nx = Number(x ?? 0);
+  const ny = Number(y ?? 0);
+  const nw = Number(width ?? 0);
+  const nh = Number(height ?? 0);
+  const centerX = nx + nw / 2;
+  const bottomY = Math.max(ny, ny + nh);
+  return (
+    <text
+      x={centerX}
+      y={bottomY - 4}
+      textAnchor="middle"
+      fill="#1F2937"
+      fontSize={11}
+      fontFamily={CHART_MONO}
+      fontWeight={600}
+    >
+      {num}
+    </text>
+  );
+}
+
 interface LineLabelProps {
   x?: number | string;
   y?: number | string;
@@ -139,6 +173,21 @@ function CommercialRateLineLabel({ x, y, value, isMobile = false }: LineLabelPro
   if (!Number.isFinite(num) || rounded <= 0) return null;
   const nx = Number(x ?? 0);
   const ny = Number(y ?? 0);
+  if (CHART_LABELS_V2) {
+    return (
+      <text
+        x={nx}
+        y={ny - 10}
+        textAnchor="middle"
+        fill="#1F2937"
+        fontSize={11}
+        fontFamily={CHART_MONO}
+        fontWeight={600}
+      >
+        {rounded}%
+      </text>
+    );
+  }
   return (
     <text
       x={nx - 8}
@@ -302,6 +351,8 @@ export default function DashboardTab({
   const [userSelectedYears, setUserSelectedYears] = useState<string[] | null>(null);
   const [selectedMonths, setSelectedMonths] = useState<number[]>([]);
   const [pptxOpen, setPptxOpen] = useState(false);
+  const [exportingDirect, setExportingDirect] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(max-width: 767px)').matches
@@ -410,6 +461,23 @@ export default function DashboardTab({
 
   const handleEntireReportDownload = async () => {
     await exportEntireReportPptx(metrics, selectedYears);
+  };
+
+  const handleExportButtonClick = async () => {
+    if (!EXPORT_BUTTON_DIRECT_REPORT) {
+      setPptxOpen(true);
+      return;
+    }
+    if (exportingDirect) return;
+    setExportingDirect(true);
+    setExportError('');
+    try {
+      await exportEntireReportPptx(metrics, selectedYears);
+    } catch {
+      setExportError('Export failed, please try again');
+    } finally {
+      setExportingDirect(false);
+    }
   };
 
   // Dynamic headroom for horizontal & vertical charts so outside-end labels never clip
@@ -527,10 +595,17 @@ export default function DashboardTab({
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => setPptxOpen(true)}
+                onClick={() => void handleExportButtonClick()}
+                disabled={EXPORT_BUTTON_DIRECT_REPORT && exportingDirect}
               >
                 <Download size={16} />
-                <span>Download PPTX</span>
+                <span>
+                  {EXPORT_BUTTON_DIRECT_REPORT
+                    ? exportingDirect
+                      ? 'Exporting...'
+                      : 'Export Report'
+                    : 'Download PPTX'}
+                </span>
               </button>
             )}
           </div>
@@ -551,12 +626,25 @@ export default function DashboardTab({
             <button
               type="button"
               className="btn-primary"
-              onClick={() => setPptxOpen(true)}
+              onClick={() => void handleExportButtonClick()}
+              disabled={EXPORT_BUTTON_DIRECT_REPORT && exportingDirect}
             >
               <Download size={16} />
-              <span>Download PPTX</span>
+              <span>
+                {EXPORT_BUTTON_DIRECT_REPORT
+                  ? exportingDirect
+                    ? 'Exporting...'
+                    : 'Export Report'
+                  : 'Download PPTX'}
+              </span>
             </button>
           )}
+        </div>
+      )}
+
+      {EXPORT_BUTTON_DIRECT_REPORT && exportError && (
+        <div className="field-error text-right mb-3" role="alert">
+          {exportError}
         </div>
       )}
 
@@ -1213,16 +1301,23 @@ export default function DashboardTab({
                       fill={CHART_COLORS.C1}
                       radius={SHARED_CHART_STYLE.barRadiusTop}
                     >
-                      <LabelList
-                        dataKey="developCount"
-                        position="top"
-                        style={{
-                          fill: SHARED_CHART_STYLE.tickFill,
-                          fontSize: isMobile ? '10px' : '11px',
-                          fontFamily: CHART_MONO,
-                          fontWeight: 600,
-                        }}
-                      />
+                      {CHART_LABELS_V2 ? (
+                        <LabelList
+                          dataKey="developCount"
+                          content={<CommercialDevelopBarLabel />}
+                        />
+                      ) : (
+                        <LabelList
+                          dataKey="developCount"
+                          position="top"
+                          style={{
+                            fill: SHARED_CHART_STYLE.tickFill,
+                            fontSize: isMobile ? '10px' : '11px',
+                            fontFamily: CHART_MONO,
+                            fontWeight: 600,
+                          }}
+                        />
+                      )}
                     </Bar>
                     <Line
                       yAxisId="right"
@@ -1305,12 +1400,14 @@ export default function DashboardTab({
         </div>
       </div>
 
-      <PptxDialog
-        isOpen={pptxOpen}
-        onClose={() => setPptxOpen(false)}
-        onDownload={handlePptxDownload}
-        onDownloadEntireReport={handleEntireReportDownload}
-      />
+      {!EXPORT_BUTTON_DIRECT_REPORT && (
+        <PptxDialog
+          isOpen={pptxOpen}
+          onClose={() => setPptxOpen(false)}
+          onDownload={handlePptxDownload}
+          onDownloadEntireReport={handleEntireReportDownload}
+        />
+      )}
     </div>
   );
 }

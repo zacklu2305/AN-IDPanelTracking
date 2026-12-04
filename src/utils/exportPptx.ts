@@ -1,5 +1,11 @@
 import PptxGenJS from 'pptxgenjs';
-import { BAR_FIRST_ON_TOP, CHART_COLORS, LOGO_URL, MONTH_NAMES } from '../config';
+import {
+  BAR_FIRST_ON_TOP,
+  CHART_COLORS,
+  CHART_LABELS_V2,
+  LOGO_URL,
+  MONTH_NAMES,
+} from '../config';
 import type { PptxSelection } from '../types';
 import {
   formatDateDDMMYYYY,
@@ -409,7 +415,9 @@ export async function exportDashboardPptx(
             barGrouping: 'clustered',
             barGapWidthPct: 219,
             showValue: true,
-            dataLabelPosition: 'outEnd',
+            dataLabelPosition: (CHART_LABELS_V2
+              ? 'inBase'
+              : 'outEnd') as PptxGenJS.IChartOpts['dataLabelPosition'],
             dataLabelColor: DARK_TEXT,
             dataLabelFontSize: 10,
             secondaryValAxis: false,
@@ -430,7 +438,7 @@ export async function exportDashboardPptx(
             lineDataSymbolSize: 6,
             lineSize: 2,
             showValue: true,
-            dataLabelPosition: 'l',
+            dataLabelPosition: CHART_LABELS_V2 ? 't' : 'l',
             dataLabelFormatCode: '0%;-0%;""',
             dataLabelColor: DARK_TEXT,
             dataLabelFontSize: 10,
@@ -1144,7 +1152,9 @@ export async function exportEntireReportPptx(
             barGrouping: 'clustered',
             barGapWidthPct: 219,
             showValue: true,
-            dataLabelPosition: 'outEnd',
+            dataLabelPosition: (CHART_LABELS_V2
+              ? 'inBase'
+              : 'outEnd') as PptxGenJS.IChartOpts['dataLabelPosition'],
             dataLabelColor: DARK_TEXT,
             dataLabelFontSize: 8,
             secondaryValAxis: false,
@@ -1165,7 +1175,7 @@ export async function exportEntireReportPptx(
             lineDataSymbolSize: 4,
             lineSize: 1.5,
             showValue: true,
-            dataLabelPosition: 'l',
+            dataLabelPosition: CHART_LABELS_V2 ? 't' : 'l',
             dataLabelFormatCode: '0%;-0%;""',
             dataLabelColor: DARK_TEXT,
             dataLabelFontSize: 8,

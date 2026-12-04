@@ -1,3 +1,5 @@
+export const AUTO_BAR_THICKNESS = true;
+export const ALLOW_BIN_DELETE_FOREVER = false;
 export const CHART_LABELS_V2 = true;
 export const EXPORT_BUTTON_DIRECT_REPORT = true;
 export const ENABLE_RECYCLE_BIN = true;

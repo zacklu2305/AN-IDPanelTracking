@@ -23,6 +23,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  AUTO_BAR_THICKNESS,
   BAR_FIRST_ON_TOP,
   CHART_COLORS,
   CHART_LABELS_V2,
@@ -59,6 +60,26 @@ interface DashboardTabProps {
 
 const CHART_FONT = 'var(--font-sans)';
 const CHART_MONO = SHARED_CHART_STYLE.monoFontFamily;
+
+function computeAutoBarSize(
+  availablePx: number,
+  count: number,
+  barsPerCategory: number,
+  maxPx: number,
+  barGapPx = 0
+): number | undefined {
+  if (!Number.isFinite(availablePx) || availablePx <= 0 || count <= 0) {
+    return undefined;
+  }
+  const slot = availablePx / count;
+  const target =
+    barsPerCategory === 1
+      ? Math.round(slot * 0.6)
+      : Math.round(
+          (slot * 0.78 - (barsPerCategory - 1) * barGapPx) / barsPerCategory
+        );
+  return Math.max(10, Math.min(maxPx, target));
+}
 
 function truncateText(text: string, maxLen: number, suffix = '…'): string {
   if (text.length <= maxLen) return text;
@@ -363,6 +384,14 @@ export default function DashboardTab({
     width: 0,
     height: 0,
   });
+  const chart1BodyRef = useRef<HTMLDivElement | null>(null);
+  const chart4BodyRef = useRef<HTMLDivElement | null>(null);
+  const chart5BodyRef = useRef<HTMLDivElement | null>(null);
+  const [barChartBounds, setBarChartBounds] = useState<{
+    c1H: number;
+    c4H: number;
+    c5W: number;
+  }>({ c1H: 0, c4H: 0, c5W: 0 });
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
@@ -433,6 +462,83 @@ export default function DashboardTab({
       isMobile
     );
   }, [pieBoxSize, metrics.ytdStatusPie, isMobile]);
+
+  useEffect(() => {
+    if (!AUTO_BAR_THICKNESS) return;
+    try {
+      const updateBounds = () => {
+        const c1H = Math.round(
+          chart1BodyRef.current?.getBoundingClientRect().height ?? 0
+        );
+        const c4H = Math.round(
+          chart4BodyRef.current?.getBoundingClientRect().height ?? 0
+        );
+        const c5W = Math.round(
+          chart5BodyRef.current?.getBoundingClientRect().width ?? 0
+        );
+        setBarChartBounds((prev) =>
+          prev.c1H === c1H && prev.c4H === c4H && prev.c5W === c5W
+            ? prev
+            : { c1H, c4H, c5W }
+        );
+      };
+      updateBounds();
+      if (typeof ResizeObserver === 'undefined') return;
+      const ro = new ResizeObserver(updateBounds);
+      if (chart1BodyRef.current) ro.observe(chart1BodyRef.current);
+      if (chart4BodyRef.current) ro.observe(chart4BodyRef.current);
+      if (chart5BodyRef.current) ro.observe(chart5BodyRef.current);
+      return () => ro.disconnect();
+    } catch {
+      return undefined;
+    }
+  }, [
+    loading,
+    isMobile,
+    metrics.rateByMonthChart.length,
+    metrics.top10MatchingChart.length,
+    metrics.top10Commercial.length,
+  ]);
+
+  const chart1BarSize = useMemo(
+    () =>
+      AUTO_BAR_THICKNESS
+        ? computeAutoBarSize(
+            Math.max(0, barChartBounds.c1H - 50),
+            metrics.rateByMonthChart.length,
+            2,
+            36,
+            3
+          )
+        : undefined,
+    [barChartBounds.c1H, metrics.rateByMonthChart.length]
+  );
+
+  const chart4BarSize = useMemo(
+    () =>
+      AUTO_BAR_THICKNESS
+        ? computeAutoBarSize(
+            Math.max(0, barChartBounds.c4H - 12),
+            metrics.top10MatchingChart.length,
+            1,
+            36
+          )
+        : undefined,
+    [barChartBounds.c4H, metrics.top10MatchingChart.length]
+  );
+
+  const chart5BarSize = useMemo(
+    () =>
+      AUTO_BAR_THICKNESS
+        ? computeAutoBarSize(
+            Math.max(0, barChartBounds.c5W - (isMobile ? 70 : 88)),
+            metrics.top10Commercial.length,
+            1,
+            40
+          )
+        : undefined,
+    [barChartBounds.c5W, isMobile, metrics.top10Commercial.length]
+  );
 
   const toggleYear = (year: string) => {
     const exists = selectedYears.includes(year);
@@ -703,7 +809,7 @@ export default function DashboardTab({
           {/* Chart 1: Left tall chart (spans 2 rows) */}
           <div className="glass-card dash-chart-1">
             <h3 className="chart-title">% Successful &amp; Approve Rate New Color</h3>
-            <div className="chart-body-tall">
+            <div className="chart-body-tall" ref={chart1BodyRef}>
               {metrics.rateByMonthChart.length === 0 ? (
                 <div className="chart-empty">No data available</div>
               ) : (
@@ -720,8 +826,10 @@ export default function DashboardTab({
                         ? { top: 6, right: 34, left: 2, bottom: 6 }
                         : { top: 8, right: 42, left: 4, bottom: 8 }
                     }
-                    barCategoryGap="24%"
+                    barCategoryGap={AUTO_BAR_THICKNESS ? '11%' : '24%'}
                     barGap={3}
+                    barSize={chart1BarSize}
+                    maxBarSize={AUTO_BAR_THICKNESS ? 36 : undefined}
                   >
                     <XAxis type="number" hide domain={[0, maxRatePct]} />
                     <YAxis
@@ -1147,7 +1255,7 @@ export default function DashboardTab({
           {/* Chart 4: Middle bottom */}
           <div className="glass-card dash-chart-4">
             <h3 className="chart-title">Top 10 Customers of Color Matching</h3>
-            <div className="chart-body">
+            <div className="chart-body" ref={chart4BodyRef}>
               {metrics.top10MatchingChart.length === 0 ? (
                 <div className="chart-empty">No data available</div>
               ) : (
@@ -1160,7 +1268,9 @@ export default function DashboardTab({
                     data={metrics.top10MatchingChart}
                     layout="vertical"
                     margin={{ top: 6, right: 34, left: 6, bottom: 6 }}
-                    barCategoryGap="34%"
+                    barCategoryGap={AUTO_BAR_THICKNESS ? '20%' : '34%'}
+                    barSize={chart4BarSize}
+                    maxBarSize={AUTO_BAR_THICKNESS ? 36 : undefined}
                   >
                     <XAxis type="number" hide domain={[0, maxCustMatch]} />
                     <YAxis
@@ -1208,7 +1318,7 @@ export default function DashboardTab({
           {/* Chart 5: Right bottom (Combo chart) */}
           <div className="glass-card dash-chart-5">
             <h3 className="chart-title">Top 10 Customers Commercial Rate</h3>
-            <div className="chart-body">
+            <div className="chart-body" ref={chart5BodyRef}>
               {metrics.top10Commercial.length === 0 ? (
                 <div className="chart-empty">No data available</div>
               ) : (
@@ -1224,7 +1334,9 @@ export default function DashboardTab({
                         ? { top: 10, right: 6, left: 0, bottom: 56 }
                         : { top: 10, right: 12, left: 0, bottom: 72 }
                     }
-                    barCategoryGap="44%"
+                    barCategoryGap={AUTO_BAR_THICKNESS ? '20%' : '44%'}
+                    barSize={chart5BarSize}
+                    maxBarSize={AUTO_BAR_THICKNESS ? 40 : undefined}
                   >
                     <XAxis
                       dataKey="customer"

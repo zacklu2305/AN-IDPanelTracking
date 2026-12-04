@@ -6,7 +6,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { MAX_SELECT } from '../config';
+import { ALLOW_BIN_DELETE_FOREVER, MAX_SELECT } from '../config';
 import type { BinItem } from '../types';
 import { formatDateDDMMYYYY } from '../utils/dataUtils';
 
@@ -379,7 +379,7 @@ export default function RecycleBinTab({
   };
 
   const handleDeleteForeverConfirm = async () => {
-    if (selectedBinIds.length === 0 || deletingForever) return;
+    if (!ALLOW_BIN_DELETE_FOREVER || selectedBinIds.length === 0 || deletingForever) return;
     setDeletingForever(true);
     setDeleteModalError('');
     try {
@@ -453,7 +453,7 @@ export default function RecycleBinTab({
         </div>
       )}
 
-      {deleteConfirmOpen && (
+      {ALLOW_BIN_DELETE_FOREVER && deleteConfirmOpen && (
         <div
           className="modal-backdrop modal-backdrop-sheet"
           role="dialog"
@@ -769,17 +769,19 @@ export default function RecycleBinTab({
               >
                 {restoring ? 'Restoring...' : `Restore (${selectedCount})`}
               </button>
-              <button
-                type="button"
-                className="btn-bulk-delete-outline mobile-bar-btn"
-                onClick={() => {
-                  setDeleteModalError('');
-                  setDeleteConfirmOpen(true);
-                }}
-                disabled={restoring}
-              >
-                Delete forever ({selectedCount})
-              </button>
+              {ALLOW_BIN_DELETE_FOREVER && (
+                <button
+                  type="button"
+                  className="btn-bulk-delete-outline mobile-bar-btn"
+                  onClick={() => {
+                    setDeleteModalError('');
+                    setDeleteConfirmOpen(true);
+                  }}
+                  disabled={restoring}
+                >
+                  Delete forever ({selectedCount})
+                </button>
+              )}
               <button
                 type="button"
                 className="selection-clear-link mobile-bar-clear"
@@ -888,17 +890,19 @@ export default function RecycleBinTab({
               {restoring ? 'Restoring...' : `Restore (${selectedCount})`}
             </button>
 
-            <button
-              type="button"
-              className="btn-bulk-delete-outline"
-              onClick={() => {
-                setDeleteModalError('');
-                setDeleteConfirmOpen(true);
-              }}
-              disabled={restoring}
-            >
-              Delete forever ({selectedCount})
-            </button>
+            {ALLOW_BIN_DELETE_FOREVER && (
+              <button
+                type="button"
+                className="btn-bulk-delete-outline"
+                onClick={() => {
+                  setDeleteModalError('');
+                  setDeleteConfirmOpen(true);
+                }}
+                disabled={restoring}
+              >
+                Delete forever ({selectedCount})
+              </button>
+            )}
 
             <button
               type="button"

@@ -1,3 +1,4 @@
+export const ENABLE_EXPORT_MASTERDATA = true;
 export const AUTO_BAR_THICKNESS = true;
 export const ALLOW_BIN_DELETE_FOREVER = false;
 export const CHART_LABELS_V2 = true;

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Download,
   Pencil,
   RefreshCw,
   Trash2,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   ENABLE_BULK_DELETE,
+  ENABLE_EXPORT_MASTERDATA,
   ENABLE_UPLOAD,
   MAX_SELECT,
   OPEN_ON_LAST_PAGE,
@@ -22,6 +24,7 @@ import type {
   UploadRecordPayload,
 } from '../types';
 import { formatDateDDMMYYYY } from '../utils/dataUtils';
+import { exportMasterDataToExcel } from '../utils/exportMasterData';
 import BulkDeleteConfirmModal from './BulkDeleteConfirmModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import MultiSelectFilter from './MultiSelectFilter';
@@ -165,6 +168,8 @@ export default function MasterDataTab({
   const [selectLimitMsg, setSelectLimitMsg] = useState('');
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -453,6 +458,23 @@ export default function MasterDataTab({
   };
 
   const selectedCount = selectedIds.length;
+  const noDataToExport = loading || records.length === 0;
+
+  const handleExportMasterData = async () => {
+    if (exporting || noDataToExport) return;
+    setExportError('');
+    setExporting(true);
+    try {
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 16);
+      });
+      exportMasterDataToExcel(records);
+    } catch {
+      setExportError('Export failed, please try again');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -579,6 +601,19 @@ export default function MasterDataTab({
           )}
 
           <div className="mobile-master-actions">
+            {ENABLE_EXPORT_MASTERDATA && (
+              <button
+                type="button"
+                className="btn-glass mobile-action-btn mobile-export-btn"
+                onClick={() => void handleExportMasterData()}
+                disabled={exporting || noDataToExport}
+                title={noDataToExport ? 'No data to export' : undefined}
+              >
+                <Download size={15} />
+                <span>{exporting ? 'Exporting...' : 'Export'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               className="btn-glass mobile-action-btn"
@@ -610,6 +645,12 @@ export default function MasterDataTab({
               </button>
             )}
           </div>
+
+          {ENABLE_EXPORT_MASTERDATA && exportError && (
+            <div className="master-export-error" role="alert">
+              {exportError}
+            </div>
+          )}
         </div>
 
         <div className="mobile-records-list">
@@ -840,6 +881,19 @@ export default function MasterDataTab({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {ENABLE_EXPORT_MASTERDATA && (
+            <button
+              type="button"
+              className="btn-glass"
+              onClick={() => void handleExportMasterData()}
+              disabled={exporting || noDataToExport}
+              title={noDataToExport ? 'No data to export' : undefined}
+            >
+              <Download size={16} />
+              <span>{exporting ? 'Exporting...' : 'Export Master Data'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="btn-glass"
@@ -882,6 +936,12 @@ export default function MasterDataTab({
           )}
         </div>
       </div>
+
+      {ENABLE_EXPORT_MASTERDATA && exportError && (
+        <div className="master-export-error mb-3" role="alert">
+          {exportError}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="master-filters-grid">

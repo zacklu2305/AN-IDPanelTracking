@@ -3061,5 +3061,18 @@ body {
   }
 }
 
+.master-export-error {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #FEE2E2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+  font-size: 13px;
+  font-weight: 500;
+}
 
-
+@media (max-width: 767px) {
+  .mobile-master-actions:has(.mobile-export-btn) > .mobile-action-btn {
+    flex: 1 1 auto;
+  }
+}
